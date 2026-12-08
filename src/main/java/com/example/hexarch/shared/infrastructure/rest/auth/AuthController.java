@@ -8,6 +8,7 @@ import com.example.hexarch.shared.infrastructure.security.jwt.JwtTokenProvider;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.annotation.Profile;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -23,6 +24,7 @@ import java.util.List;
  * Este endpoint está SIMPLIFICADO para propósitos educativos y testing rápido.
  *
  * EN ESTE PROYECTO (educativo):
+ * - Solo existe con el perfil "local"; en cualquier otro entorno no se registra
  * - NO valida credenciales contra base de datos
  * - Genera JWT solo con username + role proporcionados
  * - Útil para probar la API sin configurar usuarios
@@ -69,6 +71,7 @@ import java.util.List;
  *   -d '{"username": "newuser", "email": "user@example.com"}'
  * ```
  */
+@Profile("local")
 @RestController
 @RequestMapping("/api/v1/auth")
 @RequiredArgsConstructor

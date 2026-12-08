@@ -23,7 +23,8 @@ cd basic-hexagonal-architecture-example
 docker-compose up -d
 
 # 3. Compilar y ejecutar la aplicación
-./mvnw spring-boot:run
+# El perfil local activa el login de pruebas (/api/v1/auth/login)
+./mvnw spring-boot:run -Dspring-boot.run.profiles=local
 
 # 4. En otra terminal, generar un JWT token
 curl -X POST http://localhost:8080/api/v1/auth/login \
@@ -756,7 +757,8 @@ open http://localhost:9411
 docker-compose up -d
 
 # 2. Ejecutar aplicación
-./mvnw spring-boot:run
+# El perfil local activa el login de pruebas (/api/v1/auth/login)
+./mvnw spring-boot:run -Dspring-boot.run.profiles=local
 
 # 3. Acceder a dashboards
 # - Grafana: http://localhost:3000 (admin/admin)

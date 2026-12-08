@@ -201,37 +201,40 @@ public class CompositeUserEventPublisherAdapter implements UserEventPublisher {
         // ═══════════════════════════════════════════════════════════════
         // 2. PUBLICAR A KAFKA (message broker)
         // ═══════════════════════════════════════════════════════════════
-        try {
-            logger.debug("📤 [COMPOSITE] Publishing to Kafka...");
+        // Se envía después del commit: si la transacción hace rollback, no sale ningún evento.
+        AfterCommit.run(() -> {
+            try {
+                logger.debug("📤 [COMPOSITE] Publishing to Kafka...");
 
-            kafkaTemplate.send(
-                    "user.created",                  // Topic
-                    event.userId().toString(),       // Key (para ordenamiento)
-                    event                             // Value
-            ).whenComplete((result, ex) -> {
-                if (ex == null) {
-                    logger.info("✅ [COMPOSITE] Event published to Kafka successfully");
-                    logger.debug("    → Topic: user.created");
-                    logger.debug("    → Partition: {}", result.getRecordMetadata().partition());
-                    logger.debug("    → Offset: {}", result.getRecordMetadata().offset());
-                    logger.debug("    → UserEventsKafkaConsumer (Notifications Service) will consume");
-                } else {
-                    logger.error("❌ [COMPOSITE] Failed to publish to Kafka: {}", ex.getMessage(), ex);
-                }
-            });
+                kafkaTemplate.send(
+                        "user.created",                  // Topic
+                        event.userId().toString(),       // Key (para ordenamiento)
+                        event                             // Value
+                ).whenComplete((result, ex) -> {
+                    if (ex == null) {
+                        logger.info("✅ [COMPOSITE] Event published to Kafka successfully");
+                        logger.debug("    → Topic: user.created");
+                        logger.debug("    → Partition: {}", result.getRecordMetadata().partition());
+                        logger.debug("    → Offset: {}", result.getRecordMetadata().offset());
+                        logger.debug("    → UserEventsKafkaConsumer (Notifications Service) will consume");
+                    } else {
+                        logger.error("❌ [COMPOSITE] Failed to publish to Kafka: {}", ex.getMessage(), ex);
+                    }
+                });
 
-        } catch (Exception e) {
-            // Error en Kafka: NO CRÍTICO
-            // El usuario ya está creado (Spring Events ejecutado)
-            // Solo logueamos el error, no afectamos la creación del usuario
-            logger.error("❌ [COMPOSITE] Exception while publishing to Kafka: {}", e.getMessage(), e);
+            } catch (Exception e) {
+                // Error en Kafka: NO CRÍTICO
+                // El usuario ya está creado (Spring Events ejecutado)
+                // Solo logueamos el error, no afectamos la creación del usuario
+                logger.error("❌ [COMPOSITE] Exception while publishing to Kafka: {}", e.getMessage(), e);
 
-            // NO propagar excepción → usuario se crea aunque falle Kafka
-            // En producción, podrías:
-            // - Guardar en una cola de reintentos
-            // - Enviar alerta a monitoreo
-            // - Usar Outbox Pattern (guardar evento en BD para procesar después)
-        }
+                // NO propagar excepción → usuario se crea aunque falle Kafka
+                // En producción, podrías:
+                // - Guardar en una cola de reintentos
+                // - Enviar alerta a monitoreo
+                // - Usar Outbox Pattern (guardar evento en BD para procesar después)
+            }
+        });
 
         logger.info("🏁 [COMPOSITE] Event publishing completed");
         logger.info("─────────────────────────────────────────────────────────────────");

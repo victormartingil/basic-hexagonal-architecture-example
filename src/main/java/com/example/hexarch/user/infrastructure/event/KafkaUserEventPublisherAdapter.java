@@ -180,53 +180,56 @@ public class KafkaUserEventPublisherAdapter implements UserEventPublisher {
         logger.info("📤 [KAFKA PUBLISHER] Publishing UserCreatedEvent to Kafka: userId={}, username={}",
                 event.userId(), event.username());
 
-        try {
-            // Publicar a Kafka
-            // - Topic: "user.created"
-            // - Key: userId (para garantizar orden de eventos del mismo usuario)
-            // - Value: event (se serializa automáticamente a JSON)
-            CompletableFuture<SendResult<String, UserCreatedEvent>> future = kafkaTemplate.send(
-                    TOPIC_USER_CREATED,
-                    event.userId().toString(),  // ← KEY: userId (garantiza orden)
-                    event                        // ← VALUE: evento completo
-            );
+        // Se envía después del commit: si la transacción hace rollback, no sale ningún evento.
+        AfterCommit.run(() -> {
+            try {
+                // Publicar a Kafka
+                // - Topic: "user.created"
+                // - Key: userId (para garantizar orden de eventos del mismo usuario)
+                // - Value: event (se serializa automáticamente a JSON)
+                CompletableFuture<SendResult<String, UserCreatedEvent>> future = kafkaTemplate.send(
+                        TOPIC_USER_CREATED,
+                        event.userId().toString(),  // ← KEY: userId (garantiza orden)
+                        event                        // ← VALUE: evento completo
+                );
 
-            // Callback para loguear resultado (opcional)
-            future.whenComplete((result, ex) -> {
-                if (ex == null) {
-                    // Éxito: evento publicado correctamente
-                    logger.info("✅ [KAFKA PUBLISHER] Event published successfully to topic '{}', " +
-                                    "partition={}, offset={}",
-                            TOPIC_USER_CREATED,
-                            result.getRecordMetadata().partition(),
-                            result.getRecordMetadata().offset());
+                // Callback para loguear resultado (opcional)
+                future.whenComplete((result, ex) -> {
+                    if (ex == null) {
+                        // Éxito: evento publicado correctamente
+                        logger.info("✅ [KAFKA PUBLISHER] Event published successfully to topic '{}', " +
+                                        "partition={}, offset={}",
+                                TOPIC_USER_CREATED,
+                                result.getRecordMetadata().partition(),
+                                result.getRecordMetadata().offset());
 
-                    logger.debug("Event details: userId={}, username={}, email={}",
-                            event.userId(), event.username(), event.email());
+                        logger.debug("Event details: userId={}, username={}, email={}",
+                                event.userId(), event.username(), event.email());
 
-                } else {
-                    // Error: falló la publicación
-                    logger.error("❌ [KAFKA PUBLISHER] Failed to publish event to Kafka: {}",
-                            ex.getMessage(), ex);
+                    } else {
+                        // Error: falló la publicación
+                        logger.error("❌ [KAFKA PUBLISHER] Failed to publish event to Kafka: {}",
+                                ex.getMessage(), ex);
 
-                    // TODO: En un sistema real, aquí podrías:
-                    // - Guardar en una "dead letter queue" (DLQ)
-                    // - Reintentar con backoff exponencial
-                    // - Enviar alerta a monitoreo
-                    // - Guardar en BD para procesamiento posterior
-                }
-            });
+                        // TODO: En un sistema real, aquí podrías:
+                        // - Guardar en una "dead letter queue" (DLQ)
+                        // - Reintentar con backoff exponencial
+                        // - Enviar alerta a monitoreo
+                        // - Guardar en BD para procesamiento posterior
+                    }
+                });
 
-        } catch (Exception e) {
-            // Captura excepciones síncronas (ej: Kafka no disponible)
-            logger.error("❌ [KAFKA PUBLISHER] Exception while sending event to Kafka: {}",
-                    e.getMessage(), e);
+            } catch (Exception e) {
+                // Captura excepciones síncronas (ej: Kafka no disponible)
+                logger.error("❌ [KAFKA PUBLISHER] Exception while sending event to Kafka: {}",
+                        e.getMessage(), e);
 
-            // TODO: Decidir qué hacer con el error
-            // Opción 1: Lanzar excepción (fallará la creación del usuario)
-            // Opción 2: Loguear y continuar (usuario se crea aunque falle Kafka)
-            // En este caso, solo logueamos (opción 2)
-        }
+                // TODO: Decidir qué hacer con el error
+                // Opción 1: Lanzar excepción (fallará la creación del usuario)
+                // Opción 2: Loguear y continuar (usuario se crea aunque falle Kafka)
+                // En este caso, solo logueamos (opción 2)
+            }
+        });
     }
 
     /**

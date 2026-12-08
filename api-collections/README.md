@@ -39,7 +39,8 @@ api-collections/
 docker-compose up -d
 
 # Iniciar la aplicación
-./mvnw spring-boot:run
+# El perfil local activa el login de pruebas (/api/v1/auth/login)
+./mvnw spring-boot:run -Dspring-boot.run.profiles=local
 
 # Verificar que está corriendo
 curl http://localhost:8080/actuator/health
